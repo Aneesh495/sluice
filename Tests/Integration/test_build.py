@@ -1,11 +1,52 @@
 """Exercise content signatures independently of filesystem modification times."""
 from pathlib import Path
 import os
+import runpy
+import sys
 import subprocess
 import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
+
+
+class CachePublicationTests(unittest.TestCase):
+    def test_interrupted_marker_publication_cannot_reuse_new_object_as_old(self):
+        from unittest.mock import patch
+
+        helper = runpy.run_path(str(ROOT / "scripts" / "compile.py"))
+        with tempfile.TemporaryDirectory() as folder:
+            directory = Path(folder)
+            source, output = directory / "probe.c", directory / "probe.o"
+            marker = output.with_suffix(".o.sha256")
+            source.write_bytes(b"original")
+            args = ["compile.py", str(output), str(source), "fake", "cc"]
+
+            def compile_object(command, *, check):
+                self.assertTrue(check)
+                Path(command[-1]).write_bytes(source.read_bytes())
+
+            replace = Path.replace
+
+            def interrupted(path, destination):
+                if destination == marker:
+                    raise OSError("marker publication interrupted")
+                return replace(path, destination)
+
+            with patch.object(sys, "argv", args), \
+                 patch.object(subprocess, "check_output", return_value=b"fake cc 1"), \
+                 patch.object(subprocess, "run", side_effect=compile_object) as compiler:
+                helper["main"]()
+                self.assertEqual(output.read_bytes(), b"original")
+                source.write_bytes(b"modified")
+                with patch.object(Path, "replace", interrupted), self.assertRaisesRegex(OSError, "interrupted"):
+                    helper["main"]()
+                source.write_bytes(b"original")
+                helper["main"]()
+                self.assertEqual(output.read_bytes(), b"original")
+                self.assertEqual(compiler.call_count, 3)
+                helper["main"]()
+                self.assertEqual(compiler.call_count, 3)
 
 
 class BuildTests(unittest.TestCase):
