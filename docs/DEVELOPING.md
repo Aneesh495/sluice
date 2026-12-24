@@ -168,3 +168,8 @@ without altering it. A separate current-source campaign runs all nine required
 gates, including a 20,000-run fuzz campaign, and verifies its newly generated
 manifest and logs. The published snapshot is not evidence for a later source.
 `make verify` remains the strict current-checkout check.
+
+The fuzz compiler selects a Homebrew LLVM executable only if it actually exists;
+otherwise the local build uses the Xcode compiler. Hosted verification checks
+that selection contract, installs LLVM if absent and uses its explicit path
+for the full real fuzz gate.

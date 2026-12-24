@@ -25,6 +25,17 @@ jobs:
           git archive "$revision" | tar -x -C "$root"
           python3 scripts/verify_evidence.py verification/2026-10-18/report.json --source-root "$root"
           python3 Tests/Integration/test_archived_evidence.py "$root"
+      - name: Ensure LLVM fuzzer compiler is available
+        run: |
+          python3 Tests/Integration/test_fuzz_compiler.py
+          prefix=$(brew --prefix llvm 2>/dev/null || true)
+          if [[ -z "$prefix" || ! -x "$prefix/bin/clang" ]]; then
+            brew install llvm
+          fi
+          compiler="$(brew --prefix llvm)/bin/clang"
+          test -x "$compiler"
+          "$compiler" --version
+          echo "FUZZ_CC=$compiler" >> "$GITHUB_ENV"
       - name: Generate and verify all current-source acceptance gates
         run: |
           python3 scripts/acceptance.py --output build/ci-acceptance --fuzz-runs 20000
