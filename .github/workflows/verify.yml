@@ -14,21 +14,28 @@ jobs:
       matrix:
         runner: [macos-15-intel, macos-26]
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Validate the source-bound verification snapshot
-        run: make verify
-      - name: Build native application and exercise core behavior
-        run: make all app test integration differential analyze
-      - name: Check content-addressed build behavior
-        run: python3 Tests/Integration/test_build.py
-      - name: Address and undefined behavior sanitizers
-        run: make BUILD=build/sanitize EXTRA_FLAGS='-fsanitize=address,undefined -fno-omit-frame-pointer -O1' test all integration
+      - name: Verify the archived report against its exact historical source
+        run: |
+          revision=160bc6ab4ca558e0f563eaf0c12dddef4db12b3c
+          git fetch --depth=1 origin "$revision"
+          root=$(mktemp -d)
+          git archive "$revision" | tar -x -C "$root"
+          python3 scripts/verify_evidence.py verification/2026-10-18/report.json --source-root "$root"
+          python3 Tests/Integration/test_archived_evidence.py "$root"
+      - name: Generate and verify all current-source acceptance gates
+        run: |
+          python3 scripts/acceptance.py --output build/ci-acceptance --fuzz-runs 20000
+          python3 scripts/verify_evidence.py build/ci-acceptance/report.json
+          python3 Tests/Integration/test_evidence.py build/ci-acceptance/report.json
       - name: Preserve test and analysis outputs
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: native-${{ matrix.runner }}
-          path: build/analyze
+          path: |
+            build/analyze
+            build/ci-acceptance
           if-no-files-found: warn

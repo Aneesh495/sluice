@@ -14,7 +14,8 @@ def sha(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def verify(path):
+def verify(path, source_root=ROOT):
+    source_root = source_root.resolve()
     report = json.loads(path.read_text())
     if report.get("version") != 1 or not report.get("passed") or not report.get("sourceUnchanged"):
         raise ValueError("Report is incomplete or contains failed gates")
@@ -29,11 +30,11 @@ def verify(path):
             raise ValueError(f"Invalid gate log: {gate['name']}")
     actual = {}
     for name in ("Makefile", ".gitattributes", ".clang-format"):
-        actual[name] = sha(ROOT / name)
+        actual[name] = sha(source_root / name)
     for folder in ("Sources", "Tests", "scripts", "examples"):
-        for source in (ROOT / folder).rglob("*"):
+        for source in (source_root / folder).rglob("*"):
             if source.is_file() and "__pycache__" not in source.parts:
-                actual[str(source.relative_to(ROOT))] = sha(source)
+                actual[str(source.relative_to(source_root))] = sha(source)
     if actual != report.get("source"):
         raise ValueError("Source manifest is stale, incomplete, or altered")
     return {"verified": True, "gates": len(gates), "sourceFiles": len(actual), "fuzzRunsRequested": report["fuzzRunsRequested"]}
@@ -42,9 +43,11 @@ def verify(path):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("report", type=Path)
+    parser.add_argument("--source-root", type=Path, default=ROOT,
+                        help="Explicit matching source tree for a preserved historical report")
     args = parser.parse_args()
     try:
-        print(json.dumps(verify(args.report)))
+        print(json.dumps(verify(args.report, args.source_root)))
     except (ValueError, KeyError, OSError) as error:
         print(str(error), file=sys.stderr)
         raise SystemExit(1)

@@ -162,3 +162,9 @@ python3 Tests/Integration/test_evidence.py build/acceptance/report.json
 that older snapshot remains stale until a reviewed report and its exact logs are
 copied into the verification directory and committed. Documentation-only changes
 outside the source manifest do not invalidate runtime evidence.
+
+CI verifies the published October report against its exact historical Git source
+without altering it. A separate current-source campaign runs all nine required
+gates, including a 20,000-run fuzz campaign, and verifies its newly generated
+manifest and logs. The published snapshot is not evidence for a later source.
+`make verify` remains the strict current-checkout check.
