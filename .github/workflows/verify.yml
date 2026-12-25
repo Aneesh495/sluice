@@ -28,11 +28,12 @@ jobs:
       - name: Ensure LLVM fuzzer compiler is available
         run: |
           python3 Tests/Integration/test_fuzz_compiler.py
-          prefix=$(brew --prefix llvm 2>/dev/null || true)
-          if [[ -z "$prefix" || ! -x "$prefix/bin/clang" ]]; then
-            brew install llvm
+          if ! compiler="$(python3 scripts/select_fuzz_compiler.py)"; then
+            # Prefer the runner image and working installed versioned LLVM;
+            # only install a bottle if none can compile and run the probe.
+            HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 brew install --force-bottle llvm
+            compiler="$(python3 scripts/select_fuzz_compiler.py)"
           fi
-          compiler="$(brew --prefix llvm)/bin/clang"
           test -x "$compiler"
           "$compiler" --version
           echo "FUZZ_CC=$compiler" >> "$GITHUB_ENV"
