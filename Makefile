@@ -2,7 +2,7 @@
 SHELL := /bin/sh
 CC := xcrun clang
 FUZZ_RUNS ?= 100000
-FUZZ_CC ?= $(shell if command -v brew >/dev/null 2>&1 && brew --prefix llvm >/dev/null 2>&1; then printf '%s/bin/clang' "$$(brew --prefix llvm)"; else xcrun --find clang; fi)
+FUZZ_CC ?= $(shell if command -v brew >/dev/null 2>&1 && prefix=$$(brew --prefix llvm 2>/dev/null) && test -n "$$prefix" && test -x "$$prefix/bin/clang"; then printf '%s/bin/clang' "$$prefix"; else xcrun --find clang; fi)
 BUILD ?= build
 SDK := $(shell xcrun --show-sdk-path)
 INCLUDES := $(addprefix -I,$(wildcard Sources/*)) -ITests/Unit

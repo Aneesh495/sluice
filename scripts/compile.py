@@ -36,9 +36,11 @@ def main():
     with tempfile.TemporaryDirectory(dir=output.parent) as staging:
         temporary = Path(staging) / "object.o"
         subprocess.run([*command, "-c", str(source), "-o", str(temporary)], check=True)
-        temporary.replace(output)
         staged_marker = Path(staging) / "signature"
         staged_marker.write_text(signature)
+        # An interruption must not pair a new object with its predecessor's marker.
+        marker.unlink(missing_ok=True)
+        temporary.replace(output)
         staged_marker.replace(marker)
 
 
